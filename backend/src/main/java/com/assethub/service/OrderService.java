@@ -1,0 +1,239 @@
+package com.assethub.service;
+
+import com.assethub.common.BusinessException;
+import com.assethub.domain.enums.OrderStatus;
+import com.assethub.domain.enums.PaymentStatus;
+import com.assethub.domain.enums.RefundStatus;
+import com.assethub.domain.enums.UserRole;
+import com.assethub.domain.model.Asset;
+import com.assethub.domain.model.CartItem;
+import com.assethub.domain.model.DownloadRecord;
+import com.assethub.domain.model.Order;
+import com.assethub.domain.model.OrderItem;
+import com.assethub.domain.model.PaymentRecord;
+import com.assethub.domain.model.RefundRecord;
+import com.assethub.domain.model.User;
+import com.assethub.dto.OrderDtos;
+import com.assethub.repository.AssetRepository;
+import com.assethub.repository.CartItemRepository;
+import com.assethub.repository.DownloadRecordRepository;
+import com.assethub.repository.OrderItemRepository;
+import com.assethub.repository.OrderRepository;
+import com.assethub.repository.PaymentRecordRepository;
+import com.assethub.repository.RefundRecordRepository;
+import com.assethub.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class OrderService {
+
+    private final CartItemRepository cartItemRepository;
+    private final OrderRepository orderRepository;
+    private final OrderItemRepository orderItemRepository;
+    private final PaymentRecordRepository paymentRecordRepository;
+    private final DownloadRecordRepository downloadRecordRepository;
+    private final RefundRecordRepository refundRecordRepository;
+    private final AssetRepository assetRepository;
+    private final UserRepository userRepository;
+    private final CurrentUserService currentUserService;
+    private final NotificationService notificationService;
+
+    @Transactional
+    public OrderDtos.OrderResponse create(OrderDtos.CreateOrderRequest request) {
+        User user = currentUserService.requireCurrentUser();
+        List<CartItem> sourceItems;
+        if (request.cartItemIds() == null || request.cartItemIds().isEmpty()) {
+            sourceItems = cartItemRepository.findByUserOrderByCreatedAtDesc(user);
+        } else {
+            sourceItems = request.cartItemIds().stream()
+                    .map(id -> cartItemRepository.findById(id).orElseThrow(() -> new BusinessException("购物车项不存在")))
+                    .filter(item -> item.getUser().getId().equals(user.getId()))
+                    .toList();
+        }
+        if (sourceItems.isEmpty()) {
+            throw new BusinessException("购物车为空");
+        }
+        Order order = new Order();
+        order.setBuyer(user);
+        order.setOrderNo("ORD" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
+
+        BigDecimal total = BigDecimal.ZERO;
+        List<OrderItem> items = new ArrayList<>();
+        for (CartItem cartItem : sourceItems) {
+            Asset asset = assetRepository.findById(cartItem.getAsset().getId())
+                    .orElseThrow(() -> new BusinessException("素材不存在"));
+            OrderItem orderItem = new OrderItem();
+            orderItem.setOrder(order);
+            orderItem.setAsset(asset);
+            orderItem.setQuantity(cartItem.getQuantity());
+            orderItem.setPrice(asset.getPrice());
+            items.add(orderItem);
+            total = total.add(asset.getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity())));
+        }
+        order.setTotalAmount(total);
+        order.setItems(items);
+        Order saved = orderRepository.save(order);
+        sourceItems.forEach(cartItemRepository::delete);
+        return toResponse(saved);
+    }
+
+    public List<OrderDtos.OrderResponse> myOrders() {
+        User user = currentUserService.requireCurrentUser();
+        return orderRepository.findByBuyerOrderByCreatedAtDesc(user).stream().map(this::toResponse).toList();
+    }
+
+    @Transactional
+    public OrderDtos.OrderResponse pay(Long orderId) {
+        User user = currentUserService.requireCurrentUser();
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new BusinessException("订单不存在"));
+        if (!order.getBuyer().getId().equals(user.getId())) {
+            throw new BusinessException(403, "不能支付他人订单");
+        }
+        if (order.getPaymentStatus() == PaymentStatus.SUCCESS) {
+            throw new BusinessException("订单已支付");
+        }
+        PaymentRecord record = new PaymentRecord();
+        record.setOrder(order);
+        record.setAmount(order.getTotalAmount());
+        if (user.getBalance().compareTo(order.getTotalAmount()) < 0) {
+            record.setStatus(PaymentStatus.FAILED);
+            record.setRemark("余额不足");
+            paymentRecordRepository.save(record);
+            throw new BusinessException("余额不足，请使用默认测试余额或修改初始化金额");
+        }
+        user.setBalance(user.getBalance().subtract(order.getTotalAmount()));
+        userRepository.save(user);
+        order.setOrderStatus(OrderStatus.PAID);
+        order.setPaymentStatus(PaymentStatus.SUCCESS);
+        orderRepository.save(order);
+        record.setStatus(PaymentStatus.SUCCESS);
+        record.setRemark("站内模拟支付成功");
+        paymentRecordRepository.save(record);
+        notificationService.notifyUser(user, "支付成功", "订单 " + order.getOrderNo() + " 支付成功，已开通下载权限");
+        return toResponse(order);
+    }
+
+    @Transactional
+    public void requestRefund(OrderDtos.RefundRequest request) {
+        User user = currentUserService.requireCurrentUser();
+        Order order = orderRepository.findById(request.orderId())
+                .orElseThrow(() -> new BusinessException("订单不存在"));
+        if (!order.getBuyer().getId().equals(user.getId())) {
+            throw new BusinessException(403, "不能申请他人订单退款");
+        }
+        if (order.getPaymentStatus() != PaymentStatus.SUCCESS) {
+            throw new BusinessException("未支付订单不能退款");
+        }
+        RefundRecord record = refundRecordRepository.findByOrder(order).orElseGet(RefundRecord::new);
+        record.setOrder(order);
+        record.setApplicant(user);
+        record.setStatus(RefundStatus.REQUESTED);
+        record.setReason(request.reason());
+        refundRecordRepository.save(record);
+        order.setRefundStatus(RefundStatus.REQUESTED);
+        order.setOrderStatus(OrderStatus.REFUNDING);
+        orderRepository.save(order);
+    }
+
+    @Transactional
+    public void reviewRefund(OrderDtos.RefundReviewRequest request) {
+        User admin = currentUserService.requireCurrentUser();
+        if (admin.getRole() != UserRole.ADMIN) {
+            throw new BusinessException(403, "无权处理退款");
+        }
+        RefundRecord record = refundRecordRepository.findById(request.refundRecordId())
+                .orElseThrow(() -> new BusinessException("退款记录不存在"));
+        Order order = record.getOrder();
+        record.setReply(request.reply());
+        if (Boolean.TRUE.equals(request.approved())) {
+            record.setStatus(RefundStatus.APPROVED);
+            order.setRefundStatus(RefundStatus.APPROVED);
+            order.setOrderStatus(OrderStatus.REFUNDED);
+            User buyer = order.getBuyer();
+            buyer.setBalance(buyer.getBalance().add(order.getTotalAmount()));
+            userRepository.save(buyer);
+            notificationService.notifyUser(buyer, "退款已通过", "订单 " + order.getOrderNo() + " 已退款");
+        } else {
+            record.setStatus(RefundStatus.REJECTED);
+            order.setRefundStatus(RefundStatus.REJECTED);
+            order.setOrderStatus(OrderStatus.PAID);
+            notificationService.notifyUser(order.getBuyer(), "退款被拒绝", "订单 " + order.getOrderNo() + " 退款未通过：" + request.reply());
+        }
+        refundRecordRepository.save(record);
+        orderRepository.save(order);
+    }
+
+    @Transactional
+    public Asset download(Long assetId) {
+        User user = currentUserService.requireCurrentUser();
+        Asset asset = assetRepository.findById(assetId)
+                .orElseThrow(() -> new BusinessException("素材不存在"));
+        if (!orderItemRepository.existsPaidOrderItem(user, asset)) {
+            throw new BusinessException(403, "请先购买后下载");
+        }
+        OrderItem orderItem = orderItemRepository.findByBuyer(user).stream()
+                .filter(item -> item.getAsset().getId().equals(assetId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(403, "没有下载权限"));
+        DownloadRecord record = new DownloadRecord();
+        record.setUser(user);
+        record.setAsset(asset);
+        record.setOrderItem(orderItem);
+        downloadRecordRepository.save(record);
+        return asset;
+    }
+
+    public List<OrderDtos.OrderItemResponse> myDownloads() {
+        User user = currentUserService.requireCurrentUser();
+        return orderItemRepository.findByBuyer(user).stream()
+                .filter(item -> item.getOrder().getPaymentStatus() == PaymentStatus.SUCCESS)
+                .map(item -> new OrderDtos.OrderItemResponse(
+                        item.getId(),
+                        item.getAsset().getId(),
+                        item.getAsset().getTitle(),
+                        item.getAsset().getCoverImage(),
+                        item.getPrice(),
+                        item.getQuantity()))
+                .toList();
+    }
+
+    public List<OrderDtos.OrderResponse> allOrders() {
+        User admin = currentUserService.requireCurrentUser();
+        if (admin.getRole() != UserRole.ADMIN) {
+            throw new BusinessException(403, "无权查看订单");
+        }
+        return orderRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    public OrderDtos.OrderResponse toResponse(Order order) {
+        Long refundRecordId = refundRecordRepository.findByOrder(order).map(com.assethub.domain.model.RefundRecord::getId).orElse(null);
+        return new OrderDtos.OrderResponse(
+                order.getId(),
+                order.getOrderNo(),
+                order.getOrderStatus(),
+                order.getPaymentStatus(),
+                order.getRefundStatus(),
+                refundRecordId,
+                order.getTotalAmount(),
+                order.getItems().stream()
+                        .map(item -> new OrderDtos.OrderItemResponse(
+                                item.getId(),
+                                item.getAsset().getId(),
+                                item.getAsset().getTitle(),
+                                item.getAsset().getCoverImage(),
+                                item.getPrice(),
+                                item.getQuantity()))
+                        .toList(),
+                order.getCreatedAt()
+        );
+    }
+}

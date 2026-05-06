@@ -1,0 +1,11 @@
+.idea/
+*.iml
+target/
+node_modules/
+dist/
+.DS_Store
+uploads/
+backend/uploads/
+frontend/.vite/
+backend/src/test/
+backend/src/main/resources/application-test.yml

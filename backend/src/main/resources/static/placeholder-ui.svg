@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" role="img" aria-label="UI图标占位图">
+  <rect width="800" height="500" fill="#fff7ed"/>
+  <rect x="40" y="40" width="720" height="420" rx="32" fill="#ffedd5"/>
+  <text x="80" y="170" font-size="56" font-family="Microsoft YaHei, Noto Sans SC, sans-serif" fill="#c2410c">图标与UI资源</text>
+  <text x="80" y="245" font-size="26" font-family="Microsoft YaHei, Noto Sans SC, sans-serif" fill="#334155">轻量卡片、按钮、状态徽标与游戏界面套件</text>
+  <rect x="520" y="130" width="140" height="84" rx="18" fill="#fb923c"/>
+  <rect x="560" y="250" width="96" height="96" rx="20" fill="#fdba74"/>
+</svg>
+

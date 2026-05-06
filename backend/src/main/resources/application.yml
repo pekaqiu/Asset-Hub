@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: asset-hub
+  datasource:
+    url: jdbc:mysql://localhost:3306/asset_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123123
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+    show-sql: false
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 100MB
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: 3df667ae02d44d43b2dffc16ec1f062add0bb3e13ad0a62003ea9f95d0f91d6f
+    expiration-minutes: 720
+  storage:
+    upload-dir: uploads
+

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" role="img" aria-label="角色素材占位图">
+  <rect width="800" height="500" fill="#f8fafc"/>
+  <rect x="40" y="40" width="720" height="420" rx="32" fill="#e2e8f0"/>
+  <text x="80" y="170" font-size="56" font-family="Microsoft YaHei, Noto Sans SC, sans-serif" fill="#2563eb">角色素材包</text>
+  <text x="80" y="245" font-size="26" font-family="Microsoft YaHei, Noto Sans SC, sans-serif" fill="#334155">适合独立 RPG、动作冒险与轻量策略项目</text>
+  <circle cx="620" cy="165" r="52" fill="#60a5fa"/>
+  <rect x="575" y="215" width="90" height="120" rx="26" fill="#1d4ed8"/>
+  <rect x="540" y="252" width="45" height="18" rx="9" fill="#f97316"/>
+  <rect x="665" y="252" width="45" height="18" rx="9" fill="#f97316"/>
+</svg>
