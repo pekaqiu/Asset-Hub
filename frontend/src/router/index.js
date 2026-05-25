@@ -8,10 +8,12 @@ const routes = [
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue'), meta: { guestOnly: true } },
   { path: '/cart', name: 'cart', component: () => import('../views/CartView.vue'), meta: { auth: true } },
+  { path: '/purchases', name: 'purchases', component: () => import('../views/PurchaseRecordsView.vue'), meta: { auth: true } },
   { path: '/orders', name: 'orders', component: () => import('../views/OrdersView.vue'), meta: { auth: true } },
   { path: '/downloads', name: 'downloads', component: () => import('../views/DownloadsView.vue'), meta: { auth: true } },
   { path: '/profile', name: 'profile', component: () => import('../views/ProfileView.vue'), meta: { auth: true } },
   { path: '/seller/assets', name: 'seller-assets', component: () => import('../views/SellerAssetsView.vue'), meta: { auth: true, artist: true } },
+  { path: '/seller/sales', name: 'seller-sales', component: () => import('../views/SalesRecordsView.vue'), meta: { auth: true, artist: true } },
   { path: '/seller/assets/new', name: 'seller-new-asset', component: () => import('../views/AssetEditorView.vue'), meta: { auth: true, artist: true } },
   { path: '/seller/assets/:id/edit', name: 'seller-edit-asset', component: () => import('../views/AssetEditorView.vue'), meta: { auth: true, artist: true } },
   {
@@ -55,4 +57,3 @@ router.beforeEach(async (to) => {
 })
 
 export default router
-

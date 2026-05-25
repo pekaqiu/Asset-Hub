@@ -12,6 +12,9 @@
         <span>{{ asset.licenseName }}</span>
         <span>{{ asset.engineTags || '通用资源' }}</span>
       </div>
+      <div class="asset-meta" style="margin-top: 10px">
+        <span>已售 {{ asset.soldCount ?? 0 }}</span>
+      </div>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 18px">
         <div class="asset-price">¥{{ asset.price }}</div>
         <el-button type="primary" round @click="$router.push(`/assets/${asset.id}`)">查看详情</el-button>
@@ -28,4 +31,3 @@ defineProps({
   }
 })
 </script>
-

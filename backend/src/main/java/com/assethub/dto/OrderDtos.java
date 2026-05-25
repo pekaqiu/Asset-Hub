@@ -5,6 +5,7 @@ import com.assethub.domain.enums.PaymentStatus;
 import com.assethub.domain.enums.RefundStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -12,7 +13,12 @@ import java.util.List;
 
 public class OrderDtos {
 
-    public record CreateOrderRequest(List<Long> cartItemIds) {}
+    public record CreateOrderRequest(
+            List<Long> cartItemIds,
+            Long assetId,
+            @Positive(message = "购买数量必须大于0")
+            Integer quantity
+    ) {}
 
     public record OrderItemResponse(
             Long orderItemId,
@@ -33,6 +39,36 @@ public class OrderDtos {
             BigDecimal totalAmount,
             List<OrderItemResponse> items,
             LocalDateTime createdAt
+    ) {}
+
+    public record PurchaseRecordResponse(
+            Long orderId,
+            Long orderItemId,
+            String orderNo,
+            Long assetId,
+            String title,
+            String coverImage,
+            Integer quantity,
+            BigDecimal unitPrice,
+            BigDecimal totalAmount,
+            RefundStatus refundStatus,
+            LocalDateTime paidAt
+    ) {}
+
+    public record SalesRecordResponse(
+            Long orderId,
+            Long orderItemId,
+            String orderNo,
+            Long assetId,
+            String title,
+            String coverImage,
+            String buyerName,
+            Integer quantity,
+            BigDecimal unitPrice,
+            BigDecimal totalAmount,
+            BigDecimal sellerIncome,
+            RefundStatus refundStatus,
+            LocalDateTime paidAt
     ) {}
 
     public record RefundRequest(

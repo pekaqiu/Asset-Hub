@@ -8,11 +8,16 @@
         <span style="color: var(--color-primary)">美术素材交易平台</span>
       </h1>
       <p class="page-subtitle" style="max-width: 760px">
-        在一个页面里完成素材浏览、授权确认、下单支付与下载获取，
+        在一个页面里完成素材浏览、授权确认、下单支付与压缩包下载，
         让买家更快找到可用资源，也让卖家更顺畅地管理上架与审核进度。
       </p>
       <div class="hero-search">
-        <el-input v-model="keyword" size="large" placeholder="搜索角色素材、场景素材、UI 图标..." @keyup.enter="goSearch" />
+        <el-input
+          v-model="keyword"
+          size="large"
+          placeholder="搜索角色素材、场景素材、UI 图标..."
+          @keyup.enter="goSearch"
+        />
         <el-button type="primary" size="large" round @click="goSearch">搜索素材</el-button>
         <el-button size="large" round @click="$router.push('/seller/assets')">我要上传素材</el-button>
       </div>
@@ -20,7 +25,7 @@
         <span class="tag-chip">授权清晰</span>
         <span class="tag-chip">支持商业用途说明</span>
         <span class="tag-chip">支持站内余额支付</span>
-        <span class="tag-chip">支持审核与通知流程</span>
+        <span class="tag-chip">支持成交后 zip 下载</span>
       </div>
     </section>
 
@@ -48,12 +53,25 @@
       <div style="display: flex; justify-content: space-between; align-items: end; margin-bottom: 18px">
         <div>
           <h2 style="margin: 0; font-size: 28px">精选素材</h2>
-          <p class="page-subtitle">精选角色、场景与界面资源，方便快速浏览与购买</p>
+          <p class="page-subtitle">优先展示演示环境中最新上架、适合首页浏览的素材</p>
         </div>
         <el-button round @click="$router.push('/assets')">查看全部</el-button>
       </div>
       <div class="grid-cards assets">
         <AssetCard v-for="asset in homeData.featuredAssets" :key="asset.id" :asset="asset" />
+      </div>
+    </section>
+
+    <section style="margin-top: 34px">
+      <div style="display: flex; justify-content: space-between; align-items: end; margin-bottom: 18px">
+        <div>
+          <h2 style="margin: 0; font-size: 28px">热门素材</h2>
+          <p class="page-subtitle">按售出数量排序，优先展示当前最受欢迎的可售素材</p>
+        </div>
+        <el-button round @click="$router.push('/assets')">查看全部</el-button>
+      </div>
+      <div class="grid-cards assets">
+        <AssetCard v-for="asset in homeData.popularAssets" :key="`popular-${asset.id}`" :asset="asset" />
       </div>
     </section>
   </main>
@@ -72,6 +90,7 @@ const homeData = reactive({
   banners: [],
   categories: [],
   featuredAssets: [],
+  popularAssets: [],
   notices: []
 })
 

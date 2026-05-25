@@ -48,7 +48,6 @@ public class SecurityConfig {
                         .requestMatchers("/placeholder-*.svg", "/error").permitAll()
                         .requestMatchers("/api/auth/**", "/api/public/**", "/api/files/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/assets/**", "/api/categories", "/api/licenses").permitAll()
-                        .requestMatchers("/ws/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

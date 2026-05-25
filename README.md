@@ -1,8 +1,8 @@
 # 独立游戏美术素材交易系统
 
-一个面向独立开发者与自由画师的美术素材交易平台，提供素材展示、授权说明、上传审核、下单支付与授权下载等完整交易流程。
+一个面向独立开发者与自由画师的素材交易平台，提供素材展示、授权说明、上传审核、下单支付与授权下载等完整交易流程。
 
-开发技术栈：`Spring Boot + Vue 3`
+技术栈：`Spring Boot + Vue 3`
 
 ## 项目结构
 
@@ -15,12 +15,27 @@
 ### 后端
 
 1. 创建 MySQL 数据库：`asset_hub`
-2. 修改 [backend/src/main/resources/application.yml](/D:/File/Asset%20Hub/backend/src/main/resources/application.yml:1) 中的数据库账号密码
-3. 启动：
+2. 按需设置数据库环境变量：
+
+```powershell
+$env:DB_URL="jdbc:mysql://localhost:3306/asset_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+$env:DB_USERNAME="your_mysql_user"
+$env:DB_PASSWORD="your_mysql_password"
+```
+
+3. 开发模式启动：
 
 ```bash
 cd backend
 mvn spring-boot:run
+```
+
+4. 重新打包并运行：
+
+```bash
+cd backend
+mvn clean package -DskipTests
+java -jar target/backend-0.0.1-SNAPSHOT.jar
 ```
 
 默认接口地址：`http://localhost:8080/api`
@@ -45,4 +60,4 @@ npm run dev
 
 - 支付方式为站内余额支付
 - 文件上传默认保存到后端运行目录下的 `uploads/`
-- WebSocket STOMP 端点：`/ws`
+- 默认启动不再在仓库中硬编码数据库账号密码，需通过环境变量提供

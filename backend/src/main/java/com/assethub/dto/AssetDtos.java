@@ -55,6 +55,7 @@ public class AssetDtos {
             AssetType assetType,
             AssetStatus status,
             BigDecimal price,
+            Long soldCount,
             String engineTags,
             String coverImage,
             String categoryName,
@@ -94,10 +95,10 @@ public class AssetDtos {
     public record HomeResponse(
             List<String> banners,
             List<AssetSummaryResponse> featuredAssets,
+            List<AssetSummaryResponse> popularAssets,
             List<SimpleOption> categories,
             List<NoticeDtos.NoticeResponse> notices
     ) {}
 
     public record SimpleOption(Long id, String name) {}
 }
-

@@ -12,7 +12,6 @@ import com.assethub.repository.AssetRepository;
 import com.assethub.repository.CartItemRepository;
 import com.assethub.repository.DownloadRecordRepository;
 import com.assethub.repository.NoticeRepository;
-import com.assethub.repository.NotificationRepository;
 import com.assethub.repository.OrderRepository;
 import com.assethub.repository.RefundRecordRepository;
 import com.assethub.repository.ReviewRecordRepository;
@@ -33,7 +32,6 @@ public class AdminService {
     private final AssetRepository assetRepository;
     private final CartItemRepository cartItemRepository;
     private final DownloadRecordRepository downloadRecordRepository;
-    private final NotificationRepository notificationRepository;
     private final OrderRepository orderRepository;
     private final RefundRecordRepository refundRecordRepository;
     private final ReviewRecordRepository reviewRecordRepository;

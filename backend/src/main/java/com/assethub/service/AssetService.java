@@ -18,6 +18,7 @@ import com.assethub.repository.AssetSpecRepository;
 import com.assethub.repository.CategoryRepository;
 import com.assethub.repository.LicenseTypeRepository;
 import com.assethub.repository.NoticeRepository;
+import com.assethub.repository.OrderItemRepository;
 import com.assethub.repository.ReviewRecordRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
@@ -26,7 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static com.assethub.domain.enums.NoticeStatus.PUBLISHED;
 
@@ -41,7 +45,7 @@ public class AssetService {
     private final LicenseTypeRepository licenseTypeRepository;
     private final ReviewRecordRepository reviewRecordRepository;
     private final NoticeRepository noticeRepository;
-    private final NotificationService notificationService;
+    private final OrderItemRepository orderItemRepository;
     private final CurrentUserService currentUserService;
 
     public AssetDtos.HomeResponse home() {
@@ -50,16 +54,28 @@ public class AssetService {
                 "/placeholder-3d.svg",
                 "/placeholder-ui.svg"
         );
-        List<AssetDtos.AssetSummaryResponse> featured = assetRepository
-                .findTop6ByStatusAndDeletedFalseOrderByCreatedAtDesc(AssetStatus.LISTED)
-                .stream().map(this::toSummary).toList();
+        Map<Long, Long> soldCountMap = getSoldCountMap();
+        List<Asset> listedAssets = assetRepository.findByStatusAndDeletedFalseOrderByCreatedAtDesc(AssetStatus.LISTED);
+        List<AssetDtos.AssetSummaryResponse> featured = listedAssets.stream()
+                .limit(6)
+                .map(asset -> toSummary(asset, soldCountMap))
+                .toList();
+        List<AssetDtos.AssetSummaryResponse> popular = listedAssets.stream()
+                .filter(asset -> soldCountMap.getOrDefault(asset.getId(), 0L) > 0)
+                .sorted(Comparator
+                        .comparingLong((Asset asset) -> soldCountMap.getOrDefault(asset.getId(), 0L))
+                        .reversed()
+                        .thenComparing(Asset::getCreatedAt, Comparator.reverseOrder()))
+                .limit(6)
+                .map(asset -> toSummary(asset, soldCountMap))
+                .toList();
         List<AssetDtos.SimpleOption> categories = categoryRepository.findAll().stream()
                 .map(c -> new AssetDtos.SimpleOption(c.getId(), c.getName()))
                 .toList();
         List<NoticeDtos.NoticeResponse> notices = noticeRepository.findTop5ByStatusOrderByCreatedAtDesc(PUBLISHED).stream()
                 .map(n -> new NoticeDtos.NoticeResponse(n.getId(), n.getTitle(), n.getContent(), n.getStatus(), n.getCreatedAt()))
                 .toList();
-        return new AssetDtos.HomeResponse(banners, featured, categories, notices);
+        return new AssetDtos.HomeResponse(banners, featured, popular, categories, notices);
     }
 
     public List<AssetDtos.AssetSummaryResponse> publicList(String keyword, Long categoryId, Long licenseTypeId, String assetType) {
@@ -82,13 +98,16 @@ public class AssetService {
             query.orderBy(cb.desc(root.get("createdAt")));
             return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
-        return assetRepository.findAll(specification).stream().map(this::toSummary).toList();
+        Map<Long, Long> soldCountMap = getSoldCountMap();
+        return assetRepository.findAll(specification).stream()
+                .map(asset -> toSummary(asset, soldCountMap))
+                .toList();
     }
 
     public AssetDtos.AssetDetailResponse detail(Long id, boolean sellerPreview) {
         Asset asset = assetRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(404, "素材不存在"));
-        if (!sellerPreview && (asset.getDeleted() || asset.getStatus() != AssetStatus.LISTED)) {
+        if (!sellerPreview && (Boolean.TRUE.equals(asset.getDeleted()) || asset.getStatus() != AssetStatus.LISTED)) {
             throw new BusinessException(404, "素材不存在或未上架");
         }
         return toDetail(asset);
@@ -96,8 +115,9 @@ public class AssetService {
 
     public List<AssetDtos.AssetSummaryResponse> myAssets() {
         User user = currentUserService.requireCurrentUser();
+        Map<Long, Long> soldCountMap = getSoldCountMap();
         return assetRepository.findBySellerAndDeletedFalseOrderByCreatedAtDesc(user).stream()
-                .map(this::toSummary)
+                .map(asset -> toSummary(asset, soldCountMap))
                 .toList();
     }
 
@@ -106,9 +126,10 @@ public class AssetService {
         if (user.getRole() != UserRole.ADMIN) {
             throw new BusinessException(403, "无权查看全部素材");
         }
+        Map<Long, Long> soldCountMap = getSoldCountMap();
         return assetRepository.findAll().stream()
                 .filter(asset -> !Boolean.TRUE.equals(asset.getDeleted()))
-                .map(this::toSummary)
+                .map(asset -> toSummary(asset, soldCountMap))
                 .toList();
     }
 
@@ -182,7 +203,6 @@ public class AssetService {
                 assetMediaRepository.save(media);
             }
         }
-
         return toDetail(saved);
     }
 
@@ -205,10 +225,6 @@ public class AssetService {
                 : com.assethub.domain.enums.ReviewDecision.REJECTED);
         record.setComment(request.comment());
         reviewRecordRepository.save(record);
-
-        notificationService.notifyUser(asset.getSeller(),
-                request.approved() ? "素材审核通过" : "素材审核未通过",
-                "素材《" + asset.getTitle() + "》审核结果：" + request.comment());
     }
 
     @Transactional
@@ -248,6 +264,10 @@ public class AssetService {
     }
 
     public AssetDtos.AssetSummaryResponse toSummary(Asset asset) {
+        return toSummary(asset, getSoldCountMap());
+    }
+
+    public AssetDtos.AssetSummaryResponse toSummary(Asset asset, Map<Long, Long> soldCountMap) {
         return new AssetDtos.AssetSummaryResponse(
                 asset.getId(),
                 asset.getTitle(),
@@ -255,6 +275,7 @@ public class AssetService {
                 asset.getAssetType(),
                 asset.getStatus(),
                 asset.getPrice(),
+                soldCountMap.getOrDefault(asset.getId(), 0L),
                 asset.getEngineTags(),
                 asset.getCoverImage(),
                 asset.getCategory().getName(),
@@ -264,13 +285,27 @@ public class AssetService {
         );
     }
 
+    private Map<Long, Long> getSoldCountMap() {
+        return orderItemRepository.summarizePaidSales().stream()
+                .collect(Collectors.toMap(
+                        OrderItemRepository.AssetSalesView::getAssetId,
+                        OrderItemRepository.AssetSalesView::getSoldCount,
+                        Long::max
+                ));
+    }
+
     public AssetDtos.AssetDetailResponse toDetail(Asset asset) {
         AssetSpec spec = assetSpecRepository.findByAsset(asset).orElse(null);
         List<String> previewImages = assetMediaRepository.findByAssetOrderBySortOrderAsc(asset).stream()
                 .map(AssetMedia::getMediaUrl)
                 .toList();
-        AssetDtos.AssetSpecResponse specResponse = spec == null ? null :
-                new AssetDtos.AssetSpecResponse(spec.getFormat(), spec.getTextureSize(), spec.getPolygonCount(), spec.getRigSupport(), spec.getAnimationSupport());
+        AssetDtos.AssetSpecResponse specResponse = spec == null ? null
+                : new AssetDtos.AssetSpecResponse(
+                spec.getFormat(),
+                spec.getTextureSize(),
+                spec.getPolygonCount(),
+                spec.getRigSupport(),
+                spec.getAnimationSupport());
         return new AssetDtos.AssetDetailResponse(
                 asset.getId(),
                 asset.getTitle(),

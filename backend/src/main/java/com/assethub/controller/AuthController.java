@@ -2,10 +2,14 @@ package com.assethub.controller;
 
 import com.assethub.common.ApiResponse;
 import com.assethub.dto.AuthDtos;
+import com.assethub.dto.BalanceDtos;
 import com.assethub.service.AuthService;
+import com.assethub.service.BalanceLedgerService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -13,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final BalanceLedgerService balanceLedgerService;
 
     @PostMapping("/register")
     public ApiResponse<AuthDtos.AuthResponse> register(@Valid @RequestBody AuthDtos.RegisterRequest request) {
@@ -29,6 +34,11 @@ public class AuthController {
         return ApiResponse.ok(authService.me());
     }
 
+    @GetMapping("/balance-ledgers")
+    public ApiResponse<List<BalanceDtos.BalanceLedgerResponse>> balanceLedgers() {
+        return ApiResponse.ok(balanceLedgerService.myLedger());
+    }
+
     @PutMapping("/profile")
     public ApiResponse<AuthDtos.UserProfileResponse> updateProfile(@Valid @RequestBody AuthDtos.UpdateProfileRequest request) {
         return ApiResponse.ok(authService.updateProfile(request));
@@ -40,4 +50,3 @@ public class AuthController {
         return ApiResponse.okMessage("密码修改成功");
     }
 }
-

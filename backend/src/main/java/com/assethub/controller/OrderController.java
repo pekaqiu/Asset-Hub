@@ -11,7 +11,12 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
@@ -25,12 +30,19 @@ public class OrderController {
 
     @PostMapping
     public ApiResponse<OrderDtos.OrderResponse> create(@RequestBody(required = false) OrderDtos.CreateOrderRequest request) {
-        return ApiResponse.ok(orderService.create(request == null ? new OrderDtos.CreateOrderRequest(List.of()) : request));
+        return ApiResponse.ok(orderService.create(
+                request == null ? new OrderDtos.CreateOrderRequest(List.of(), null, null) : request
+        ));
     }
 
     @GetMapping
     public ApiResponse<List<OrderDtos.OrderResponse>> myOrders() {
         return ApiResponse.ok(orderService.myOrders());
+    }
+
+    @GetMapping("/purchases")
+    public ApiResponse<List<OrderDtos.PurchaseRecordResponse>> purchases() {
+        return ApiResponse.ok(orderService.myPurchaseRecords());
     }
 
     @PostMapping("/{id}/pay")
@@ -52,13 +64,20 @@ public class OrderController {
     @GetMapping("/download/{assetId}")
     public ResponseEntity<Resource> download(@PathVariable Long assetId) {
         Asset asset = orderService.download(assetId);
-        String path = asset.getFilePath();
-        String fileName = path.substring(path.lastIndexOf('/') + 1);
-        Resource resource = fileStorageService.loadAsResource(fileName);
+        String storedFileName = fileStorageService.extractStoredFileName(asset.getFilePath());
+        Resource resource = fileStorageService.loadAsZipResource(storedFileName, storedFileName);
+        String zipName = buildZipName(asset.getTitle());
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + zipName + "\"")
+                .contentType(MediaType.parseMediaType("application/zip"))
                 .body(resource);
     }
-}
 
+    private String buildZipName(String title) {
+        String safeTitle = title == null ? "asset" : title
+                .replaceAll("[\\\\/:*?\"<>|\\s]+", "-")
+                .replaceAll("-{2,}", "-")
+                .replaceAll("(^-+|-+$)", "");
+        return (safeTitle.isBlank() ? "asset" : safeTitle) + ".zip";
+    }
+}

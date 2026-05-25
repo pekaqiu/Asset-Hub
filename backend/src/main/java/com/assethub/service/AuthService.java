@@ -25,6 +25,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final CurrentUserService currentUserService;
+    private final BalanceLedgerService balanceLedgerService;
 
     @Transactional
     public AuthDtos.AuthResponse register(AuthDtos.RegisterRequest request) {
@@ -41,8 +42,14 @@ public class AuthService {
         user.setDisplayName(request.displayName());
         user.setRole(request.role() == null ? UserRole.USER : request.role());
         user.setBalance(new BigDecimal("500.00"));
-        userRepository.save(user);
-        return buildAuthResponse(user);
+        User saved = userRepository.save(user);
+        balanceLedgerService.record(saved,
+                com.assethub.domain.enums.BalanceChangeType.INITIAL_CREDIT,
+                saved.getBalance(),
+                saved.getBalance(),
+                null,
+                "注册初始余额");
+        return buildAuthResponse(saved);
     }
 
     public AuthDtos.AuthResponse login(AuthDtos.LoginRequest request) {

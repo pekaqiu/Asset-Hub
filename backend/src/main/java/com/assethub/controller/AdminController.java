@@ -3,10 +3,12 @@ package com.assethub.controller;
 import com.assethub.common.ApiResponse;
 import com.assethub.dto.AdminDtos;
 import com.assethub.dto.AssetDtos;
+import com.assethub.dto.BalanceDtos;
 import com.assethub.dto.NoticeDtos;
 import com.assethub.dto.OrderDtos;
 import com.assethub.service.AdminService;
 import com.assethub.service.AssetService;
+import com.assethub.service.BalanceLedgerService;
 import com.assethub.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,10 +24,16 @@ public class AdminController {
     private final AdminService adminService;
     private final AssetService assetService;
     private final OrderService orderService;
+    private final BalanceLedgerService balanceLedgerService;
 
     @GetMapping("/users")
     public ApiResponse<List<AdminDtos.UserAdminResponse>> users() {
         return ApiResponse.ok(adminService.users());
+    }
+
+    @GetMapping("/users/{userId}/balance-ledgers")
+    public ApiResponse<List<BalanceDtos.BalanceLedgerResponse>> userBalanceLedgers(@PathVariable Long userId) {
+        return ApiResponse.ok(balanceLedgerService.ledgerByUserId(userId));
     }
 
     @PutMapping("/users/{userId}/enabled")
